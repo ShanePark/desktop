@@ -10,9 +10,8 @@ case "$1" in
       . "${PROFILE_D_FILE}";
       rm "${PROFILE_D_FILE}";
       # remove symbolic links in /usr/bin directory
-      test -f ${BASE_FILE} && unlink ${BASE_FILE}
-      test -f ${BASE_FILE}-desktop && unlink ${BASE_FILE}-desktop
-      test -f ${BASE_FILE}-desktop-dev && unlink ${BASE_FILE}-desktop-dev
+      # (test -f follows the links and misses them once their targets are gone)
+      rm -f ${BASE_FILE} ${BASE_FILE}-desktop ${BASE_FILE}-desktop-dev
     ;;
 
     *)

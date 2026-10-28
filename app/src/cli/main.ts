@@ -17,8 +17,12 @@ const run = (...args: Array<string>) => {
 
   if (process.platform === 'darwin') {
     execFile('open', ['-n', join(__dirname, '../../..'), '--args', ...args], cb)
-  } else if (process.platform === 'win32') {
-    const exeName = `GitHubDesktop${__DEV__ ? '-dev' : ''}.exe`
+  } else if (process.platform === 'win32' || process.platform === 'linux') {
+    const suffix = __DEV__ ? '-dev' : ''
+    const exeName =
+      process.platform === 'win32'
+        ? `GitHubDesktop${suffix}.exe`
+        : `github-desktop${suffix}`
     spawn(join(__dirname, `../../${exeName}`), args, {
       detached: true,
       stdio: 'ignore',
@@ -32,8 +36,8 @@ const run = (...args: Array<string>) => {
 }
 
 const args = parse(process.argv.slice(2), {
-  alias: { help: 'h', branch: 'b' },
-  boolean: ['help'],
+  alias: { help: 'h', branch: 'b', version: 'v' },
+  boolean: ['help', 'version'],
 })
 
 const usage = (exitCode = 1): never => {
@@ -43,7 +47,8 @@ const usage = (exitCode = 1): never => {
       '  github open [path]                Open the provided path\n' +
       '  github clone [-b branch] <url>    Clone the repository by url or name/owner\n' +
       '                                    (ex torvalds/linux), optionally checking out\n' +
-      '                                    the branch\n'
+      '                                    the branch\n' +
+      '  github version                    Print the GitHub Desktop version\n'
   )
   process.exit(exitCode)
 }
@@ -52,6 +57,8 @@ delete process.env.ELECTRON_RUN_AS_NODE
 
 if (args.help || args._.at(0) === 'help') {
   usage(0)
+} else if (args.version || args._.at(0) === 'version') {
+  process.stdout.write(`${__APP_VERSION__}\n`)
 } else if (args._.at(0) === 'clone') {
   const urlArg = args._.at(1)
   // Assume name with owner slug if it looks like it

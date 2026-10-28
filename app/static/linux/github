@@ -10,7 +10,7 @@ else
 		GITHUB_PATH=$(dirname "$(dirname "$(dirname "$(dirname "$SYMLINK")")")")
 	else
 		# else use the standard install location
-		GITHUB_PATH="/opt/GitHub Desktop"
+		GITHUB_PATH="/usr/lib/github-desktop"
 	fi
 fi
 # check if this is a dev install or standard
@@ -23,13 +23,8 @@ fi
 ELECTRON="$GITHUB_PATH/$BINARY_NAME"
 CLI="$GITHUB_PATH/resources/app/cli.js"
 
-case $1 in
-	# if help in the first variable, return contents to shell
-	*help*|*--help*)
-		ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@";;
-	# any other, redirect to /dev/null to detach from controlling terminal
-	*)
-		ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@" < /dev/null > /dev/null &;;
-esac
+# cli.js detaches the app itself, so run it in the foreground to show
+# help, version, and errors.
+ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@" < /dev/null
 
 exit $?

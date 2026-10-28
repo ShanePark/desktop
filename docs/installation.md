@@ -15,12 +15,23 @@ On Windows you have two options:
 
 ### Linux
 
-On Linux there are four different package formats available, depending on your
+On Linux there are three different package formats available, depending on your
 distribution:
 
  - AppImage (`.AppImage`)
  - Debian (`.deb`)
  - RPM (`.rpm`)
+
+The Debian and RPM packages also install a `github` command line tool:
+
+```sh
+github                          # open the current directory
+github open [path]              # open the provided path
+github clone [-b branch] <url>  # clone by url or owner/name (ex torvalds/linux)
+github version                  # print the GitHub Desktop version
+```
+
+Opening a directory that is not yet in GitHub Desktop offers to add it.
 
 ## Data Directories
 
