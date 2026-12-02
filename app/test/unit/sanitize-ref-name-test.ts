@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert'
-import { sanitizedRefName } from '../../src/lib/sanitize-ref-name'
+import { removeHangul, sanitizedRefName } from '../../src/lib/sanitize-ref-name'
 
 describe('sanitizedBranchName', () => {
   it('leaves a good branch name alone', () => {
@@ -55,5 +55,16 @@ describe('sanitizedBranchName', () => {
     const branchName = 'branch--name'
     const result = sanitizedRefName(branchName)
     assert.equal(result, branchName)
+  })
+})
+
+describe('removeHangul', () => {
+  it('removes Hangul syllables and jamo', () => {
+    assert.equal(removeHangul('feat/한글-branch'), 'feat/-branch')
+    assert.equal(removeHangul('fixㅎㅏㄴ'), 'fix')
+  })
+
+  it('leaves other characters alone', () => {
+    assert.equal(removeHangul('feat/café-日本'), 'feat/café-日本')
   })
 })

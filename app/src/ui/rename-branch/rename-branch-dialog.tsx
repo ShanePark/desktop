@@ -78,6 +78,7 @@ export class RenameBranch extends React.Component<
             ariaDescribedBy={hasError ? this.ERRORS_ID : undefined}
             initialValue={this.props.branch.name}
             onValueChange={this.onNameChange}
+            disallowHangul={true}
           />
 
           {renderBranchNameRuleError(

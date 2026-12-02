@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { sanitizedRefName } from '../../lib/sanitize-ref-name'
+import { removeHangul, sanitizedRefName } from '../../lib/sanitize-ref-name'
 import { TextBox } from './text-box'
 import { Ref } from './ref'
 import { InputWarning } from './input-description/input-warning'
@@ -63,6 +63,12 @@ interface IRefNameProps {
    * Optional placeholder text shown when the input is empty.
    */
   readonly placeholder?: string
+
+  /**
+   * Whether to drop Hangul characters as they are typed or pasted, so they
+   * never appear in the text box.
+   */
+  readonly disallowHangul?: boolean
 }
 
 interface IRefNameState {
@@ -84,7 +90,7 @@ export class RefNameTextBox extends React.Component<
   }
 
   private getStateForInitialValue(initialValue?: string): IRefNameState {
-    const proposedValue = initialValue || ''
+    const proposedValue = this.filterInput(initialValue || '')
     return {
       proposedValue,
       sanitizedValue: sanitizedRefName(proposedValue),
@@ -170,7 +176,12 @@ export class RefNameTextBox extends React.Component<
     }
   }
 
-  private onValueChange = (proposedValue: string) => {
+  private filterInput(value: string): string {
+    return this.props.disallowHangul ? removeHangul(value) : value
+  }
+
+  private onValueChange = (value: string) => {
+    const proposedValue = this.filterInput(value)
     const sanitizedValue = sanitizedRefName(proposedValue)
     const previousSanitizedValue = this.state.sanitizedValue
 
@@ -193,7 +204,7 @@ export class RefNameTextBox extends React.Component<
       // event before the sanitized value has been committed to the
       // state so we need to use the value received from the onBlur
       // event instead of the one stored in state.
-      this.props.onBlur(sanitizedRefName(proposedValue))
+      this.props.onBlur(sanitizedRefName(this.filterInput(proposedValue)))
     }
   }
 

@@ -241,6 +241,7 @@ export class CreateBranch extends React.Component<
             ariaDescribedBy={hasError ? this.ERRORS_ID : undefined}
             initialValue={this.props.initialName}
             onValueChange={this.onBranchNameChange}
+            disallowHangul={true}
           />
 
           {renderBranchNameRuleError(

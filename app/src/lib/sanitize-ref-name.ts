@@ -14,3 +14,10 @@ export function sanitizedRefName(name: string): string {
 export function testForInvalidChars(name: string): boolean {
   return invalidCharacterRegex.test(name)
 }
+
+const hangulRegex = /\p{Script=Hangul}/gu
+
+/** Remove Hangul characters, including jamo left mid-composition by an IME. */
+export function removeHangul(name: string): string {
+  return name.replace(hangulRegex, '')
+}
