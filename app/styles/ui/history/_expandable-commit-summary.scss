@@ -153,10 +153,20 @@
     padding: var(--spacing-half);
   }
 
-  &:not(.expanded) {
-    .ecs-description-scroll-view {
-      max-height: 80px;
-      min-height: 30px;
+  .ecs-description {
+    .vertical-resizable-component {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .vertical-resize-handle::after {
+      content: '';
+      display: block;
+      width: 20px;
+      height: 2px;
+      margin: auto;
+      border-top: var(--base-border);
+      border-bottom: var(--base-border);
     }
   }
 

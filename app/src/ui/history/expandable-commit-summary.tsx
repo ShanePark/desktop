@@ -21,6 +21,19 @@ import { Avatar } from '../lib/avatar'
 import { CopyButton } from '../copy-button'
 import { Account } from '../../models/account'
 import { Emoji } from '../../lib/emoji'
+import { DefaultMaxHeight, VerticalResizable } from '../resizable'
+import { clamp } from '../../lib/clamp'
+
+const MinimumDescriptionHeight = 30
+const DefaultDescriptionHeight = 80
+
+function getMaximumDescriptionHeight() {
+  return clamp(
+    Math.floor(window.innerHeight / 2),
+    MinimumDescriptionHeight,
+    DefaultMaxHeight
+  )
+}
 
 interface IExpandableCommitSummaryProps {
   readonly repository: Repository
@@ -76,6 +89,10 @@ interface IExpandableCommitSummaryState {
    */
   readonly isOverflowed: boolean
 
+  readonly descriptionHeight: number | null
+  readonly naturalDescriptionHeight: number
+  readonly maximumDescriptionHeight: number
+
   /**
    * The avatars associated with this commit. Used when rendering
    * the avatar stack and calculated whenever the commit prop changes.
@@ -98,7 +115,7 @@ interface IExpandableCommitSummaryState {
 function createState(
   isOverflowed: boolean,
   props: IExpandableCommitSummaryProps
-): IExpandableCommitSummaryState {
+) {
   const { emoji, repository, selectedCommits } = props
   const tokenizer = new Tokenizer(emoji, repository)
 
@@ -165,7 +182,12 @@ export class ExpandableCommitSummary extends React.Component<
   public constructor(props: IExpandableCommitSummaryProps) {
     super(props)
 
-    this.state = createState(false, props)
+    this.state = {
+      ...createState(false, props),
+      descriptionHeight: null,
+      naturalDescriptionHeight: DefaultDescriptionHeight,
+      maximumDescriptionHeight: getMaximumDescriptionHeight(),
+    }
 
     const ResizeObserverClass: typeof ResizeObserver = (window as any)
       .ResizeObserver
@@ -248,8 +270,16 @@ export class ExpandableCommitSummary extends React.Component<
   private updateOverflow() {
     const scrollView = this.descriptionScrollViewRef
     if (scrollView) {
+      const textHeight =
+        scrollView.firstElementChild?.getBoundingClientRect().height ??
+        MinimumDescriptionHeight
       this.setState({
         isOverflowed: scrollView.scrollHeight > scrollView.offsetHeight,
+        naturalDescriptionHeight: clamp(
+          Math.ceil(textHeight),
+          MinimumDescriptionHeight,
+          DefaultDescriptionHeight
+        ),
       })
     } else {
       if (this.state.isOverflowed) {
@@ -259,10 +289,32 @@ export class ExpandableCommitSummary extends React.Component<
   }
 
   public componentDidMount() {
+    window.addEventListener('resize', this.onWindowResized)
+
     // No need to check if it overflows if we're expanded
     if (!this.props.isExpanded) {
       this.updateOverflow()
     }
+  }
+
+  public componentWillUnmount() {
+    window.removeEventListener('resize', this.onWindowResized)
+    this.resizeObserver?.disconnect()
+    if (this.updateOverflowTimeoutId !== null) {
+      clearImmediate(this.updateOverflowTimeoutId)
+    }
+  }
+
+  private onWindowResized = () => {
+    this.setState({ maximumDescriptionHeight: getMaximumDescriptionHeight() })
+  }
+
+  private onDescriptionResize = (descriptionHeight: number) => {
+    this.setState({ descriptionHeight })
+  }
+
+  private onDescriptionReset = () => {
+    this.setState({ descriptionHeight: null })
   }
 
   public componentWillUpdate(nextProps: IExpandableCommitSummaryProps) {
@@ -304,19 +356,42 @@ export class ExpandableCommitSummary extends React.Component<
       overflowed: this.state.isOverflowed,
     })
 
+    const description = (
+      <div
+        className="ecs-description-scroll-view"
+        ref={this.onDescriptionScrollViewRef}
+      >
+        <RichText
+          className="ecs-description-text selectable"
+          emoji={this.props.emoji}
+          repository={this.props.repository}
+          text={this.state.body}
+        />
+      </div>
+    )
+
+    if (this.props.isExpanded) {
+      return <div className={className}>{description}</div>
+    }
+
+    const {
+      descriptionHeight,
+      maximumDescriptionHeight,
+      naturalDescriptionHeight,
+    } = this.state
+
     return (
       <div className={className}>
-        <div
-          className="ecs-description-scroll-view"
-          ref={this.onDescriptionScrollViewRef}
+        <VerticalResizable
+          height={descriptionHeight ?? naturalDescriptionHeight}
+          minimumHeight={MinimumDescriptionHeight}
+          maximumHeight={maximumDescriptionHeight}
+          description="Commit message"
+          onResize={this.onDescriptionResize}
+          onReset={this.onDescriptionReset}
         >
-          <RichText
-            className="ecs-description-text selectable"
-            emoji={this.props.emoji}
-            repository={this.props.repository}
-            text={this.state.body}
-          />
-        </div>
+          {description}
+        </VerticalResizable>
       </div>
     )
   }
