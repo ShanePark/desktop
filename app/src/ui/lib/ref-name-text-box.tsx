@@ -1,11 +1,17 @@
 import * as React from 'react'
 
+import { watchKimeInputMode } from '../../lib/kime-input-mode'
 import { removeHangul, sanitizedRefName } from '../../lib/sanitize-ref-name'
 import { TextBox } from './text-box'
 import { Ref } from './ref'
 import { InputWarning } from './input-description/input-warning'
 import { InputError } from './input-description/input-error'
 import { AutocompletingInput, IAutocompletionProvider } from '../autocompletion'
+import { AriaLiveContainer } from '../accessibility/aria-live-container'
+
+const hangulWarningId = 'branch-name-hangul-warning'
+const hangulWarningMessage =
+  'Hangul is blocked in branch names. Switch to English input to continue typing.'
 
 interface IRefNameProps {
   /**
@@ -74,6 +80,8 @@ interface IRefNameProps {
 interface IRefNameState {
   readonly proposedValue: string
   readonly sanitizedValue: string
+  readonly hangulInputDetected: boolean
+  readonly kimeHangulMode: boolean
 }
 
 export class RefNameTextBox extends React.Component<
@@ -83,13 +91,19 @@ export class RefNameTextBox extends React.Component<
   private textBoxRef = React.createRef<TextBox>()
   private autocompletingInputRef =
     React.createRef<AutocompletingInput<object>>()
+  private focusedInput: HTMLInputElement | undefined
+  private stopWatchingKimeInputMode: (() => void) | undefined
 
   public constructor(props: IRefNameProps) {
     super(props)
-    this.state = this.getStateForInitialValue(props.initialValue)
+    this.state = {
+      ...this.getStateForInitialValue(props.initialValue),
+      hangulInputDetected: false,
+      kimeHangulMode: false,
+    }
   }
 
-  private getStateForInitialValue(initialValue?: string): IRefNameState {
+  private getStateForInitialValue(initialValue?: string) {
     const proposedValue = this.filterInput(initialValue || '')
     return {
       proposedValue,
@@ -115,20 +129,54 @@ export class RefNameTextBox extends React.Component<
     }
   }
 
+  public componentWillUnmount() {
+    this.detachKimeInputMode()
+  }
+
   public render() {
+    const showHangulWarning =
+      this.state.kimeHangulMode || this.state.hangulInputDetected
+
     return (
-      <div className="ref-name-text-box">
-        {this.renderTextInput()}
+      <div
+        className="ref-name-text-box"
+        onCompositionUpdate={
+          this.props.disallowHangul ? this.onCompositionUpdate : undefined
+        }
+        onInput={this.props.disallowHangul ? this.onInput : undefined}
+      >
+        <div
+          className="ref-name-field"
+          onFocus={this.props.disallowHangul ? this.onFocus : undefined}
+        >
+          {this.renderTextInput(showHangulWarning)}
+          {showHangulWarning && (
+            <span
+              className="ref-name-hangul-indicator"
+              lang="ko"
+              aria-hidden="true"
+            >
+              한
+            </span>
+          )}
+        </div>
+        {this.props.disallowHangul && (
+          <AriaLiveContainer
+            id={hangulWarningId}
+            message={showHangulWarning ? hangulWarningMessage : null}
+          />
+        )}
         {this.renderRefValueWarningError()}
       </div>
     )
   }
 
-  private renderTextInput() {
+  private renderTextInput(showHangulWarning: boolean) {
     const ariaDescribedBy =
       (this.props.ariaDescribedBy ?? '') +
       ` branch-name-warning` +
-      ` branch-name-error`
+      ` branch-name-error` +
+      (showHangulWarning ? ` ${hangulWarningId}` : '')
 
     if (this.props.autocompletionProvider !== undefined) {
       return (
@@ -180,12 +228,95 @@ export class RefNameTextBox extends React.Component<
     return this.props.disallowHangul ? removeHangul(value) : value
   }
 
+  private onFocus = (event: React.FocusEvent) => {
+    if (!(event.target instanceof HTMLInputElement)) {
+      return
+    }
+
+    this.focusedInput = event.target
+    window.addEventListener('focus', this.onWindowFocus)
+    window.addEventListener('blur', this.onWindowBlur)
+    this.onWindowFocus()
+  }
+
+  private onWindowFocus = () => {
+    if (
+      this.stopWatchingKimeInputMode !== undefined ||
+      this.focusedInput !== document.activeElement ||
+      !document.hasFocus()
+    ) {
+      return
+    }
+
+    this.stopWatchingKimeInputMode = watchKimeInputMode(mode => {
+      if (
+        this.focusedInput !== document.activeElement ||
+        !document.hasFocus()
+      ) {
+        return
+      }
+
+      if (mode === 'latin') {
+        this.clearHangulWarning()
+      } else {
+        this.setState({ kimeHangulMode: mode === 'hangul' })
+      }
+    })
+  }
+
+  private onWindowBlur = () => {
+    this.stopKimeInputMode()
+    this.clearHangulWarning()
+  }
+
+  private stopKimeInputMode() {
+    this.stopWatchingKimeInputMode?.()
+    this.stopWatchingKimeInputMode = undefined
+  }
+
+  private detachKimeInputMode() {
+    window.removeEventListener('focus', this.onWindowFocus)
+    window.removeEventListener('blur', this.onWindowBlur)
+    this.focusedInput = undefined
+    this.stopKimeInputMode()
+  }
+
+  private clearHangulWarning() {
+    if (this.state.kimeHangulMode || this.state.hangulInputDetected) {
+      this.setState({ kimeHangulMode: false, hangulInputDetected: false })
+    }
+  }
+
+  private onCompositionUpdate = (event: React.CompositionEvent) => {
+    if (removeHangul(event.data) !== event.data) {
+      this.setState({ hangulInputDetected: true })
+    }
+  }
+
+  private onInput = (event: React.FormEvent<HTMLDivElement>) => {
+    const { data, inputType } = event.nativeEvent as InputEvent
+
+    // Digits, punctuation and deletion can also come from a Korean IME.
+    if (
+      inputType === 'insertText' &&
+      data &&
+      /\p{Letter}/u.test(data) &&
+      removeHangul(data) === data
+    ) {
+      this.setState({ hangulInputDetected: false })
+    }
+  }
+
   private onValueChange = (value: string) => {
     const proposedValue = this.filterInput(value)
     const sanitizedValue = sanitizedRefName(proposedValue)
     const previousSanitizedValue = this.state.sanitizedValue
 
     this.setState({ proposedValue, sanitizedValue })
+
+    if (proposedValue !== value) {
+      this.setState({ hangulInputDetected: true })
+    }
 
     if (sanitizedValue === previousSanitizedValue) {
       return
@@ -199,6 +330,9 @@ export class RefNameTextBox extends React.Component<
   }
 
   private onBlur = (proposedValue: string) => {
+    this.detachKimeInputMode()
+    this.clearHangulWarning()
+
     if (this.props.onBlur !== undefined) {
       // It's possible (although rare) that we receive the onBlur
       // event before the sanitized value has been committed to the

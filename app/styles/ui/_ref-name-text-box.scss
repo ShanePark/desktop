@@ -2,6 +2,34 @@
   width: 100%;
   margin-bottom: var(--spacing);
 
+  .ref-name-field {
+    position: relative;
+
+    &:has(.ref-name-hangul-indicator) input {
+      padding-inline-end: calc(2em + var(--spacing-double));
+      border-color: var(--input-icon-error-color);
+
+      &:focus {
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--input-icon-error-color) 30%, transparent);
+      }
+    }
+  }
+
+  .ref-name-hangul-indicator {
+    position: absolute;
+    inset-inline-end: var(--spacing-half);
+    bottom: calc(var(--text-field-height) / 2);
+    transform: translateY(50%);
+    padding: 2px var(--spacing-third);
+    border-radius: var(--outlined-border-radius);
+    background: var(--form-error-background);
+    color: var(--input-error-text-color);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    pointer-events: none;
+  }
+
   .warning-helper-text {
     display: flex;
     margin-top: var(--spacing);
